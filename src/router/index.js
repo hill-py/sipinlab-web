@@ -1,25 +1,81 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
+import AppLayout from '@/layouts/AppLayout.vue'
+import LoginView from '@/views/LoginView.vue'
+
+const routes = [
+  { path: '/login', name: 'login', component: LoginView, meta: { title: 'Masuk' } },
+  {
+    path: '/',
+    component: AppLayout,
+    meta: { title: 'SIPINLAB' },
+    children: [
+      {
+        path: '',
+        name: 'dashboard',
+        component: () => import('@/views/DashboardView.vue'),
+        meta: { title: 'Dasbor' },
+      },
+      {
+        path: 'alat',
+        name: 'alat',
+        component: () => import('@/views/alat/AlatListView.vue'),
+        meta: { title: 'Data Alat' },
+      },
+      {
+        path: 'alat/tambah',
+        name: 'alat-tambah',
+        component: () => import('@/views/alat/AlatFormView.vue'),
+        meta: { title: 'Tambah Alat' },
+      },
+      {
+        path: 'alat/:id/ubah',
+        name: 'alat-ubah',
+        component: () => import('@/views/alat/AlatFormView.vue'),
+        props: true,
+        meta: { title: 'Ubah Alat' },
+      },
+      {
+        path: 'kategori',
+        name: 'kategori',
+        component: () => import('@/views/KategoriView.vue'),
+        meta: { title: 'Kategori' },
+      },
+      {
+        path: 'peminjaman',
+        name: 'peminjaman',
+        component: () => import('@/views/peminjaman/PeminjamanListView.vue'),
+        meta: { title: 'Peminjaman' },
+      },
+      {
+        path: 'peminjaman/tambah',
+        name: 'peminjaman-tambah',
+        component: () => import('@/views/peminjaman/PeminjamanFormView.vue'),
+        meta: { title: 'Catat Peminjaman' },
+      },
+      {
+        path: 'profil',
+        name: 'profil',
+        component: () => import('@/views/ProfilView.vue'),
+        meta: { title: 'Profil' },
+      },
+    ],
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { title: 'Halaman Tidak Ditemukan' },
+  },
+]
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [
-    {
-      path: '/',
-      name: 'home',
-      component: HomeView,
-    },
-    {
-      path: '/login',
-      name: 'login',
-      component: () => import('../views/LoginView.vue'),
-    },
-    {
-      path: '/komponen',
-      name: 'komponen',
-      component: () => import('../views/KomponenView.vue'),
-    },
-  ],
+  routes,
+  scrollBehavior: () => ({ top: 0 }),
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} - SIPINLAB` : 'SIPINLAB'
 })
 
 export default router
