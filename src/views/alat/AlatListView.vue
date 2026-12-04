@@ -1,7 +1,9 @@
 <script setup>
 import { onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { getAlat } from '@/services/alatService'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
+import { deleteAlat, getAlat } from '@/services/alatService'
 import { getKategori } from '@/services/kategoriService'
 import { pesanGalat } from '@/utils/errors'
 import { opsiKondisi } from '@/utils/format'
@@ -13,7 +15,10 @@ import StatusBadge from '@/components/base/StatusBadge.vue'
 import PaginationBar from '@/components/base/PaginationBar.vue'
 import EmptyState from '@/components/base/EmptyState.vue'
 import AlertMessage from '@/components/base/AlertMessage.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 
+const auth = useAuthStore()
+const toast = useToastStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -23,7 +28,9 @@ const opsiKategori = ref([])
 const loading = ref(false)
 const galat = ref('')
 
-// Inisialisasi filter dari query URL agar tetap bertahan saat halaman dimuat ulang
+const targetHapus = ref(null)
+const menghapus = ref(false)
+
 const filter = reactive({
   search: route.query.search || '',
   kategori_id: route.query.kategori_id ? Number(route.query.kategori_id) : '',
@@ -58,6 +65,22 @@ async function muatAlat() {
 async function muatKategori() {
   const kategori = await getKategori()
   opsiKategori.value = kategori.map((k) => ({ value: k.id, label: k.nama }))
+}
+
+async function konfirmasiHapus() {
+  if (!targetHapus.value) return
+  menghapus.value = true
+  try {
+    const hasil = await deleteAlat(targetHapus.value.id)
+    toast.success(hasil.message)
+    targetHapus.value = null
+    muatAlat()
+  } catch (error) {
+    toast.error(pesanGalat(error))
+    targetHapus.value = null
+  } finally {
+    menghapus.value = false
+  }
 }
 
 let penunda
@@ -126,6 +149,7 @@ onMounted(() => {
               <th>Lokasi</th>
               <th class="text-right">Tersedia</th>
               <th>Kondisi</th>
+              <th class="text-right">Aksi</th>
             </tr>
           </thead>
           <tbody :class="{ memuat: loading }">
@@ -134,7 +158,9 @@ onMounted(() => {
                 <code>{{ alat.kode }}</code>
               </td>
               <td>
-                <strong>{{ alat.nama }}</strong>
+                <RouterLink :to="`/alat/${alat.id}`" class="nama-link">
+                  <strong>{{ alat.nama }}</strong>
+                </RouterLink>
                 <div class="text-muted">{{ alat.merek }}</div>
               </td>
               <td>{{ alat.kategori?.nama }}</td>
@@ -146,6 +172,25 @@ onMounted(() => {
                 <span class="text-muted"> / {{ alat.jumlah_total }}</span>
               </td>
               <td><StatusBadge :value="alat.kondisi" /></td>
+              <td>
+                <div class="actions">
+                  <BaseButton
+                    variant="secondary"
+                    size="sm"
+                    @click="router.push(`/alat/${alat.id}/ubah`)"
+                  >
+                    <AppIcon name="edit" size="16" /> Ubah
+                  </BaseButton>
+                  <BaseButton
+                    v-if="auth.isAdmin"
+                    variant="danger"
+                    size="sm"
+                    @click="targetHapus = alat"
+                  >
+                    <AppIcon name="trash" size="16" /> Hapus
+                  </BaseButton>
+                </div>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -157,6 +202,15 @@ onMounted(() => {
       />
       <PaginationBar :meta="meta" @change="gantiHalaman" />
     </section>
+
+    <ConfirmDialog
+      :open="Boolean(targetHapus)"
+      title="Hapus Alat"
+      :message="`Yakin ingin menghapus alat '${targetHapus?.nama}'? Tindakan ini tidak dapat dibatalkan.`"
+      :loading="menghapus"
+      @confirm="konfirmasiHapus"
+      @cancel="targetHapus = null"
+    />
   </div>
 </template>
 
@@ -166,6 +220,14 @@ onMounted(() => {
 }
 .stok-habis {
   color: var(--color-danger);
+}
+.nama-link {
+  color: var(--color-text);
+  text-decoration: none;
+}
+.nama-link:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
 }
 code {
   font-size: var(--font-size-xs);
