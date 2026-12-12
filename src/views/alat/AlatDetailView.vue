@@ -22,8 +22,10 @@ const galat = ref('')
 onMounted(async () => {
   try {
     alat.value = await getAlatById(props.id)
-    const hasilPinjam = await getPeminjaman({ search: alat.value.kode })
-    riwayat.value = hasilPinjam.data ?? []
+    const hasilPinjam = await getPeminjaman({ search: alat.value.nama, per_page: 50 })
+    riwayat.value = (hasilPinjam.data ?? []).filter(
+      (p) => Number(p.alat?.id) === Number(alat.value.id),
+    )
   } catch (error) {
     galat.value = pesanGalat(error)
   } finally {
@@ -97,6 +99,7 @@ onMounted(async () => {
           <table class="table">
             <thead>
               <tr>
+                <th>Kode</th>
                 <th>Peminjam</th>
                 <th class="text-right">Jumlah</th>
                 <th>Tgl Pinjam</th>
@@ -108,15 +111,16 @@ onMounted(async () => {
             <tbody>
               <tr v-for="p in riwayat" :key="p.id">
                 <td>
+                  <code>{{ p.kode }}</code>
+                </td>
+                <td>
                   <strong>{{ p.nama_peminjam }}</strong>
-                  <div class="text-muted">{{ p.identitas_peminjam }}</div>
+                  <div class="text-muted">{{ p.nim }}</div>
                 </td>
                 <td class="text-right">{{ p.jumlah }}</td>
                 <td>{{ formatTanggal(p.tanggal_pinjam) }}</td>
                 <td>{{ formatTanggal(p.tanggal_kembali_rencana) }}</td>
-                <td>
-                  {{ p.tanggal_kembali_aktual ? formatTanggal(p.tanggal_kembali_aktual) : '-' }}
-                </td>
+                <td>{{ p.tanggal_kembali ? formatTanggal(p.tanggal_kembali) : '-' }}</td>
                 <td><StatusBadge :value="p.terlambat ? 'terlambat' : p.status" /></td>
               </tr>
             </tbody>
