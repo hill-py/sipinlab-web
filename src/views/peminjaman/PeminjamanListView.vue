@@ -8,7 +8,6 @@ import { formatTanggal } from '@/utils/format'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
-import BaseSelect from '@/components/base/BaseSelect.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 import PaginationBar from '@/components/base/PaginationBar.vue'
 import EmptyState from '@/components/base/EmptyState.vue'
@@ -19,6 +18,13 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 
+const tabs = [
+  { value: '', label: 'Semua' },
+  { value: 'dipinjam', label: 'Dipinjam' },
+  { value: 'terlambat', label: 'Terlambat' },
+  { value: 'dikembalikan', label: 'Dikembalikan' },
+]
+
 const daftar = ref([])
 const meta = ref({ current_page: 1, last_page: 1, total: 0 })
 const loading = ref(false)
@@ -27,19 +33,12 @@ const galat = ref('')
 const targetKembali = ref(null)
 const memproses = ref(false)
 
-const opsiStatus = [
-  { value: 'dipinjam', label: 'Sedang dipinjam' },
-  { value: 'dikembalikan', label: 'Sudah dikembalikan' },
-  { value: 'terlambat', label: 'Terlambat' },
-]
-
 const filter = reactive({
   search: route.query.search || '',
   status: route.query.status || '',
   page: Number(route.query.page) || 1,
 })
 
-// Hitung selisih hari antara tanggal referensi (hari ini atau tgl kembali) dan tanggal_kembali_rencana
 function hitungTerlambatHari(p) {
   if (!p.tanggal_kembali_rencana) return 0
   const rencana = new Date(p.tanggal_kembali_rencana.slice(0, 10) + 'T00:00:00')
@@ -121,6 +120,12 @@ async function muatPeminjaman() {
   }
 }
 
+function pilihTab(status) {
+  filter.status = status
+  filter.page = 1
+  muatPeminjaman()
+}
+
 async function konfirmasiKembali() {
   if (!targetKembali.value) return
   memproses.value = true
@@ -149,14 +154,6 @@ watch(
   },
 )
 
-watch(
-  () => filter.status,
-  () => {
-    filter.page = 1
-    muatPeminjaman()
-  },
-)
-
 function gantiHalaman(halaman) {
   filter.page = halaman
   muatPeminjaman()
@@ -170,10 +167,12 @@ onMounted(muatPeminjaman)
     <div class="page-header">
       <div>
         <h1>Peminjaman</h1>
-        <p>Catat transaksi peminjaman dan pengembalian alat laboratorium.</p>
+        <p>Catat dan pantau peminjaman alat.</p>
       </div>
       <div class="actions">
-        <BaseButton variant="secondary" @click="unduhCsv"> Unduh CSV </BaseButton>
+        <BaseButton variant="secondary" @click="unduhCsv">
+          <AppIcon name="download" size="16" /> Unduh CSV
+        </BaseButton>
         <BaseButton @click="router.push('/peminjaman/tambah')">
           <AppIcon name="plus" size="18" /> Catat Peminjaman
         </BaseButton>
@@ -181,9 +180,24 @@ onMounted(muatPeminjaman)
     </div>
 
     <section class="card">
+      <div class="tabs" role="tablist">
+        <button
+          v-for="t in tabs"
+          :key="t.value"
+          role="tab"
+          class="tab"
+          :class="{ active: filter.status === t.value }"
+          @click="pilihTab(t.value)"
+        >
+          {{ t.label }}
+        </button>
+      </div>
+
       <div class="toolbar">
-        <BaseInput v-model="filter.search" placeholder="Cari kode, peminjam, NIM, atau alat..." />
-        <BaseSelect v-model="filter.status" :options="opsiStatus" placeholder="Semua status" />
+        <BaseInput
+          v-model="filter.search"
+          placeholder="Cari kode, nama peminjam, NIM, atau alat..."
+        />
       </div>
 
       <AlertMessage :message="galat" />
@@ -195,9 +209,8 @@ onMounted(muatPeminjaman)
               <th>Kode</th>
               <th>Peminjam</th>
               <th>Alat</th>
-              <th class="text-right">Jumlah</th>
-              <th>Tgl Pinjam</th>
-              <th>Rencana Kembali</th>
+              <th>Tgl pinjam</th>
+              <th>Rencana kembali</th>
               <th class="text-right">Terlambat (hari)</th>
               <th>Status</th>
               <th class="text-right">Aksi</th>
@@ -213,15 +226,13 @@ onMounted(muatPeminjaman)
                 <div class="text-muted">{{ p.nim }}</div>
               </td>
               <td>
-                <strong>{{ p.alat?.nama }}</strong>
-                <div class="text-muted">{{ p.alat?.kode }}</div>
+                {{ p.alat?.nama }} <span class="text-muted">× {{ p.jumlah }}</span>
               </td>
-              <td class="text-right">{{ p.jumlah }} unit</td>
-              <td>{{ formatTanggal(p.tanggal_pinjam) }}</td>
-              <td>
+              <td class="nowrap">{{ formatTanggal(p.tanggal_pinjam) }}</td>
+              <td class="nowrap">
                 {{ formatTanggal(p.tanggal_kembali_rencana) }}
                 <div v-if="p.tanggal_kembali" class="text-muted">
-                  Kembali: {{ formatTanggal(p.tanggal_kembali) }}
+                  Kembali {{ formatTanggal(p.tanggal_kembali) }}
                 </div>
               </td>
               <td class="text-right">
@@ -259,7 +270,7 @@ onMounted(muatPeminjaman)
 
       <EmptyState
         v-if="!loading && !galat && daftar.length === 0"
-        message="Belum ada data peminjaman yang sesuai."
+        message="Belum ada data peminjaman."
       />
       <PaginationBar :meta="meta" @change="gantiHalaman" />
     </section>
@@ -277,6 +288,27 @@ onMounted(muatPeminjaman)
 </template>
 
 <style scoped>
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-4);
+  overflow-x: auto;
+}
+.tab {
+  border: 0;
+  background: none;
+  padding: var(--space-2) var(--space-4);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tab.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
 .memuat {
   opacity: 0.5;
 }
@@ -284,6 +316,7 @@ onMounted(muatPeminjaman)
   color: var(--color-danger);
 }
 code {
+  white-space: nowrap;
   font-size: var(--font-size-xs);
   background: var(--color-bg);
   padding: 2px 6px;

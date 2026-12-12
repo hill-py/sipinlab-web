@@ -20,7 +20,7 @@ const form = reactive({
   nama_peminjam: '',
   nim: '',
   jumlah: 1,
-  tanggal_pinjam: tanggalInput(0),
+  tanggal_pinjam: tanggalInput(),
   tanggal_kembali_rencana: tanggalInput(3),
   catatan: '',
 })
@@ -40,10 +40,10 @@ onBeforeRouteLeave(() => {
 
 const opsiAlat = computed(() =>
   daftarAlat.value
-    .filter((a) => a.jumlah_tersedia > 0 && a.kondisi !== 'rusak_berat')
+    .filter((a) => a.kondisi !== 'rusak_berat')
     .map((a) => ({
       value: a.id,
-      label: `${a.kode} - ${a.nama} (Tersedia: ${a.jumlah_tersedia} unit)`,
+      label: `${a.kode} - ${a.nama} (tersedia ${a.jumlah_tersedia})`,
     })),
 )
 
@@ -51,23 +51,18 @@ const alatTerpilih = computed(() =>
   daftarAlat.value.find((a) => Number(a.id) === Number(form.alat_id)),
 )
 
-const infoStok = computed(() => {
-  if (!alatTerpilih.value) return ''
-  return `Stok tersedia saat ini: ${alatTerpilih.value.jumlah_tersedia} dari ${alatTerpilih.value.jumlah_total} unit.`
-})
-
 function validasiKlien() {
   const e = {}
   if (!form.alat_id) e.alat_id = 'Alat wajib dipilih.'
   if (!form.nama_peminjam.trim()) e.nama_peminjam = 'Nama peminjam wajib diisi.'
-  if (!form.nim.trim()) e.nim = 'NIM peminjam wajib diisi.'
+  if (!form.nim.trim()) e.nim = 'NIM wajib diisi.'
   if (!(Number(form.jumlah) >= 1)) e.jumlah = 'Jumlah minimal 1 unit.'
   if (alatTerpilih.value && Number(form.jumlah) > alatTerpilih.value.jumlah_tersedia) {
-    e.jumlah = `Jumlah melebihi stok tersedia (${alatTerpilih.value.jumlah_tersedia} unit).`
+    e.jumlah = `Maksimal ${alatTerpilih.value.jumlah_tersedia} unit.`
   }
   if (!form.tanggal_pinjam) e.tanggal_pinjam = 'Tanggal pinjam wajib diisi.'
   if (!form.tanggal_kembali_rencana) {
-    e.tanggal_kembali_rencana = 'Tanggal rencana kembali wajib diisi.'
+    e.tanggal_kembali_rencana = 'Rencana kembali wajib diisi.'
   } else if (form.tanggal_kembali_rencana < form.tanggal_pinjam) {
     e.tanggal_kembali_rencana = 'Tanggal kembali tidak boleh sebelum tanggal pinjam.'
   }
@@ -87,7 +82,7 @@ async function simpan() {
     }
     const hasil = await createPeminjaman(payload)
     sudahDisimpan.value = true
-    toast.success(hasil.message || 'Peminjaman berhasil dicatat.')
+    toast.success(`${hasil.message} Kode: ${hasil.data.kode}`)
     router.push({ name: 'peminjaman' })
   } catch (error) {
     errors.value = galatValidasi(error)
@@ -99,7 +94,7 @@ async function simpan() {
 
 onMounted(async () => {
   try {
-    const hasil = await getAlat({ per_page: 100 })
+    const hasil = await getAlat({ tersedia: 1, per_page: 100 })
     daftarAlat.value = hasil.data
   } catch (error) {
     galat.value = pesanGalat(error)
@@ -112,7 +107,7 @@ onMounted(async () => {
     <div class="page-header">
       <div>
         <h1>Catat Peminjaman</h1>
-        <p>Isi data peminjam dan alat yang akan dipinjam.</p>
+        <p>Stok alat akan berkurang otomatis setelah disimpan.</p>
       </div>
     </div>
 
@@ -122,34 +117,31 @@ onMounted(async () => {
         <BaseSelect
           v-model="form.alat_id"
           class="full"
-          label="Alat yang dipinjam"
-          placeholder="Pilih alat laboratorium yang tersedia"
+          label="Alat"
+          placeholder="Pilih alat yang dipinjam"
           :options="opsiAlat"
           :error="errors.alat_id"
           required
         />
+        <div v-if="alatTerpilih" class="full stok-info">
+          Lokasi: <strong>{{ alatTerpilih.lokasi }}</strong> · Unit tersedia:
+          <strong>{{ alatTerpilih.jumlah_tersedia }}</strong> dari {{ alatTerpilih.jumlah_total }}
+        </div>
         <BaseInput
           v-model="form.nama_peminjam"
           label="Nama peminjam"
-          placeholder="Budi Santoso"
           :error="errors.nama_peminjam"
           required
         />
-        <BaseInput
-          v-model="form.nim"
-          label="NIM"
-          placeholder="V3425001"
-          :error="errors.nim"
-          required
-        />
+        <BaseInput v-model="form.nim" label="NIM" :error="errors.nim" required />
         <BaseInput
           v-model="form.jumlah"
           label="Jumlah unit"
           type="number"
           :error="errors.jumlah"
-          :hint="infoStok"
           required
         />
+        <div></div>
         <BaseInput
           v-model="form.tanggal_pinjam"
           label="Tanggal pinjam"
@@ -159,7 +151,7 @@ onMounted(async () => {
         />
         <BaseInput
           v-model="form.tanggal_kembali_rencana"
-          label="Rencana tanggal kembali"
+          label="Rencana kembali"
           type="date"
           :error="errors.tanggal_kembali_rencana"
           required
@@ -169,7 +161,7 @@ onMounted(async () => {
           class="full"
           label="Catatan"
           type="textarea"
-          placeholder="Keperluan praktikum / catatan tambahan (opsional)"
+          placeholder="Contoh: Praktikum Biologi Dasar kelompok 3"
           :error="errors.catatan"
         />
       </div>
@@ -184,5 +176,11 @@ onMounted(async () => {
 <style scoped>
 .form-card {
   max-width: 760px;
+}
+.stok-info {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
 }
 </style>

@@ -8,14 +8,14 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLoggedIn = computed(() => Boolean(token.value))
   const isAdmin = computed(() => user.value?.role === 'admin')
-  const inisial = computed(() =>
-    (user.value?.name || '')
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((kata) => kata[0]?.toUpperCase() || '')
-      .join(''),
-  )
+  const inisial = computed(() => {
+    const nama = user.value?.name?.trim() || ''
+    if (!nama) return ''
+    const kata = nama.split(/\s+/)
+    return kata.length > 1
+      ? (kata[0][0] + kata[1][0]).toUpperCase()
+      : nama.slice(0, 2).toUpperCase()
+  })
 
   async function login(email, password) {
     const hasil = await authService.login(email, password)
@@ -33,6 +33,10 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = null
       localStorage.removeItem('sipinlab_token')
       localStorage.removeItem('sipinlab_user')
+      if ('caches' in window) {
+        await caches.delete('sipinlab-api')
+        await caches.delete('sipinlab-kategori')
+      }
     }
   }
 

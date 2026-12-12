@@ -40,7 +40,7 @@ const menu = [
         <span>{{ item.label }}</span>
       </RouterLink>
     </nav>
-    <p class="versi">Versi 1.0.0</p>
+    <p class="versi">Versi 1.0.1</p>
   </aside>
 </template>
 
